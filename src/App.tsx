@@ -17,13 +17,25 @@ import {
   Wind,
   Copy,
   Layers,
+  Pencil,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  RefreshCw,
 } from "lucide-react";
 
 type TimerMode = "focus" | "shortBreak" | "longBreak";
 type ThemePolarity = "light" | "dark";
 type ClockFace = "analog" | "digital";
 type BgScene = "silk" | "aurora" | "topo";
-type SoundChannel = "rain" | "brown" | "cafe" | "gamma";
+type SynthPreset = "rain" | "brown" | "cafe" | "gamma" | "ocean" | "pink";
+
+interface SoundSlot {
+  id: string;
+  label: string;
+  preset: SynthPreset;
+  volume: number;
+}
 
 interface Task {
   id: string;
@@ -60,11 +72,27 @@ const NOTHING_SNAP_SPRING = {
 
 const FOCUS_PRESETS = [15, 25, 45, 60] as const;
 const SESSION_TAGS = ["Deep Work", "Code", "Study", "Design"] as const;
-const SOUND_CHANNELS: { id: SoundChannel; label: string; defaultVol: number }[] = [
-  { id: "rain", label: "Rain", defaultVol: 0.45 },
-  { id: "brown", label: "Brown", defaultVol: 0.4 },
-  { id: "cafe", label: "Cafe", defaultVol: 0.35 },
-  { id: "gamma", label: "40Hz", defaultVol: 0.25 },
+
+const SYNTH_OPTIONS: { value: SynthPreset; name: string }[] = [
+  { value: "rain", name: "Soft Rain" },
+  { value: "brown", name: "Brown Noise" },
+  { value: "cafe", name: "Cafe Ambience" },
+  { value: "gamma", name: "40Hz Binaural" },
+  { value: "ocean", name: "Ocean Surf" },
+  { value: "pink", name: "Pink Noise" },
+];
+
+const DEFAULT_SOUND_SLOTS: SoundSlot[] = [
+  { id: "slot-1", label: "Rain", preset: "rain", volume: 0 },
+  { id: "slot-2", label: "Brown", preset: "brown", volume: 0 },
+  { id: "slot-3", label: "Cafe", preset: "cafe", volume: 0 },
+  { id: "slot-4", label: "40Hz", preset: "gamma", volume: 0 },
+];
+
+const TASK_TEMPLATES: { name: string; items: string[] }[] = [
+  { name: "Coding Sprint", items: ["Fix core bug", "Write unit tests", "Push release"] },
+  { name: "Study Block", items: ["Read chapter notes", "Solve practice problems", "Summarize key concepts"] },
+  { name: "Clean Slate", items: ["Priority task"] },
 ];
 
 const RollingDigit = memo(function RollingDigit({ value }: { value: string }) {
@@ -86,7 +114,93 @@ const RollingDigit = memo(function RollingDigit({ value }: { value: string }) {
   );
 });
 
-// 3-Mode Reactive Canvas (Silk / Aurora / Topo — Zero Dots)
+const BootSplashOverlay = memo(function BootSplashOverlay({
+  isDark,
+  onComplete,
+}: {
+  isDark: boolean;
+  onComplete: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const start = performance.now();
+    const duration = 1150;
+    let raf: number;
+
+    const step = (now: number) => {
+      const pct = Math.min(100, Math.round(((now - start) / duration) * 100));
+      setProgress(pct);
+      if (pct < 100) {
+        raf = requestAnimationFrame(step);
+      } else {
+        setTimeout(onComplete, 180);
+      }
+    };
+
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [onComplete]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 1 }}
+      exit={{ opacity: 0, filter: "blur(12px)", scale: 1.03 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 ${
+        isDark ? "bg-[#0B0B0D] text-[#F4F1EA]" : "bg-[#F3EFE6] text-[#141413]"
+      }`}
+    >
+      <div className="relative w-28 h-28 flex items-center justify-center mb-6">
+        <svg width="112" height="112" viewBox="0 0 112 112">
+          <circle
+            cx="56"
+            cy="56"
+            r="48"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.12"
+            strokeWidth="3"
+          />
+          <circle
+            cx="56"
+            cy="56"
+            r="48"
+            fill="none"
+            stroke="#D9381E"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={301.6}
+            strokeDashoffset={301.6 * (1 - progress / 100)}
+            transform="rotate(-90 56 56)"
+          />
+        </svg>
+
+        <motion.div
+          animate={{ rotate: progress * 3.6 }}
+          transition={{ ease: "linear", duration: 0.05 }}
+          className="absolute w-0.5 h-10 bg-[#D9381E] origin-bottom bottom-1/2 rounded-full"
+        />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#D9381E] z-10" />
+      </div>
+
+      <motion.div
+        initial={{ scaleX: 0.6, opacity: 0 }}
+        animate={{ scaleX: 1, opacity: 1 }}
+        transition={IOS_FLUID_SPRING}
+        className={`rounded-full px-5 py-2 flex items-center gap-3 shadow-xl ${
+          isDark ? "bg-[#F4F1EA] text-[#141413]" : "bg-[#141413] text-[#F4F1EA]"
+        }`}
+      >
+        <span className="w-2 h-2 rounded-full bg-[#D9381E] animate-ping" />
+        <span className="font-swiss-mono text-[11px] tracking-[0.18em] uppercase font-medium">
+          CHRONOGRAPH · {String(progress).padStart(3, "0")}%
+        </span>
+      </motion.div>
+    </motion.div>
+  );
+});
+
 const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
   isDark,
   isRunning,
@@ -166,7 +280,6 @@ const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
       const driftX = Math.sin(phase * 0.45) * 0.07;
       const driftY = Math.cos(phase * 0.35) * 0.05;
 
-      // Ambient Dual Halos
       const halo1X = w * (0.25 + pointerRef.current.nx * 0.35 + driftX);
       const halo1Y = h * (0.3 + pointerRef.current.ny * 0.2 + driftY);
       const haloScale = scene === "aurora" ? 0.72 : 0.5;
@@ -203,7 +316,6 @@ const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
       ctx.fillStyle = grad1;
       ctx.fillRect(0, 0, w, h);
 
-      // Click Ripple Ring
       if (rippleStateRef.current.strength > 0.02) {
         const rx = rippleStateRef.current.x * w;
         const ry = rippleStateRef.current.y * h;
@@ -216,7 +328,6 @@ const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
       }
 
       if (scene === "topo") {
-        // Organic Topographic Contour Rings
         const cx = w * (0.48 + (pointerRef.current.nx - 0.5) * 0.12);
         const cy = h * (0.52 + (pointerRef.current.ny - 0.5) * 0.12);
         const rings = 11;
@@ -247,7 +358,6 @@ const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
           ctx.stroke();
         }
       } else {
-        // Silk & Aurora Flowing Horizon Curves
         const ribbonCount = scene === "aurora" ? 10 : 16;
         const baseHorizon = h * (0.64 + (pointerRef.current.ny - 0.5) * 0.05);
 
@@ -296,7 +406,6 @@ const UpgradedLiveCanvas = memo(function UpgradedLiveCanvas({
   return <canvas ref={canvasRef} className="fixed inset-0 w-full h-full pointer-events-none z-0" />;
 });
 
-// Braun × Nothing OS Analog Chronograph Dial (with Optional Break Breathing Ring)
 const AnalogChronographDial = memo(function AnalogChronographDial({
   secondsLeft,
   totalSeconds,
@@ -318,9 +427,9 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
   breathPhase: "Inhale" | "Hold" | "Exhale";
   onSelectPreset: (mins: number) => void;
 }) {
-  const size = 264;
+  const size = 256;
   const center = size / 2;
-  const radius = 112;
+  const radius = 108;
   const circumference = 2 * Math.PI * radius;
 
   const progress = Math.max(0, Math.min(1, (totalSeconds - secondsLeft) / totalSeconds));
@@ -335,7 +444,6 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
 
   return (
     <div className="relative flex items-center justify-center select-none my-1">
-      {/* Breathing / Active Halo Ring */}
       <motion.div
         animate={
           breathingActive
@@ -349,7 +457,7 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
             ? { duration: 4, ease: "easeInOut" }
             : { duration: 3.2, repeat: Infinity, ease: "easeInOut" }
         }
-        className="absolute w-[278px] h-[278px] rounded-full border-2 border-[#D9381E]/55 pointer-events-none"
+        className="absolute w-[270px] h-[270px] rounded-full border-2 border-[#D9381E]/55 pointer-events-none"
       />
 
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
@@ -432,20 +540,18 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
           </text>
         ))}
 
-        {/* Minute Hand */}
         <g transform={`rotate(${minuteAngle} ${center} ${center})`}>
           <line
             x1={center}
             y1={center + 14}
             x2={center}
-            y2={center - 70}
+            y2={center - 68}
             stroke="currentColor"
             strokeWidth={3.5}
             strokeLinecap="round"
           />
         </g>
 
-        {/* Sweeping Red Second Hand */}
         <g
           transform={`rotate(${secondAngle} ${center} ${center})`}
           style={{ transition: isRunning ? "transform 0.2s linear" : "transform 0.4s ease-out" }}
@@ -454,7 +560,7 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
             x1={center}
             y1={center + 20}
             x2={center}
-            y2={center - 92}
+            y2={center - 88}
             stroke="#D9381E"
             strokeWidth={1.75}
             strokeLinecap="round"
@@ -465,7 +571,6 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
         <circle cx={center} cy={center} r={2} fill={isDark ? "#0B0B0D" : "#F3EFE6"} />
       </svg>
 
-      {/* Digital Sub-Readout or Breath Cue Pill */}
       <div
         className={`absolute bottom-9 px-3 py-0.5 rounded-full border font-swiss-mono text-xs font-semibold tracking-wider backdrop-blur-md ${
           isDark
@@ -484,6 +589,8 @@ const AnalogChronographDial = memo(function AnalogChronographDial({
 });
 
 export default function App() {
+  const [isBooting, setIsBooting] = useState(true);
+
   const [durationsMin, setDurationsMin] = useState<Record<TimerMode, number>>({
     focus: 25,
     shortBreak: 5,
@@ -510,7 +617,6 @@ export default function App() {
     key: number;
   } | null>(null);
 
-  // Break box-breathing state
   const [breathingActive, setBreathingActive] = useState(false);
   const [breathPhase, setBreathPhase] = useState<"Inhale" | "Hold" | "Exhale">("Inhale");
 
@@ -532,6 +638,17 @@ export default function App() {
   const [liveTimeStr, setLiveTimeStr] = useState(() =>
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   );
+
+  // Editable Section Headers
+  const [objectivesHeading, setObjectivesHeading] = useState(
+    () => localStorage.getItem("fi_obj_heading") || "Objectives"
+  );
+  const [editingObjHeading, setEditingObjHeading] = useState(false);
+
+  const [mixerHeading, setMixerHeading] = useState(
+    () => localStorage.getItem("fi_mix_heading") || "Ambient Mixer"
+  );
+  const [editingMixHeading, setEditingMixHeading] = useState(false);
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const dailyGoalMin = 120;
@@ -562,8 +679,8 @@ export default function App() {
     return saved
       ? JSON.parse(saved)
       : [
-          { id: "1", title: "Build Focus Island UI", completed: false, blocks: 2 },
-          { id: "2", title: "Review TypeScript & React Hooks", completed: false, blocks: 1 },
+          { id: "1", title: "Ship UI polish", completed: false, blocks: 2 },
+          { id: "2", title: "Deep focus session", completed: false, blocks: 1 },
         ];
   });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(
@@ -572,21 +689,20 @@ export default function App() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [showTemplates, setShowTemplates] = useState(false);
 
-  // Multi-track ambient sound mixer state (0 = off, >0 = volume)
-  const [mixLevels, setMixLevels] = useState<Record<SoundChannel, number>>({
-    rain: 0,
-    brown: 0,
-    cafe: 0,
-    gamma: 0,
+  // Customizable & Replaceable Sound Slots
+  const [soundSlots, setSoundSlots] = useState<SoundSlot[]>(() => {
+    const saved = localStorage.getItem("fi_sound_slots");
+    return saved ? JSON.parse(saved) : DEFAULT_SOUND_SLOTS;
   });
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const channelGainsRef = useRef<Partial<Record<SoundChannel, GainNode>>>({});
+  const presetGainsRef = useRef<Partial<Record<SynthPreset, GainNode>>>({});
   const audioInitializedRef = useRef(false);
 
-  // Live wall clock updater
   useEffect(() => {
     const interval = setInterval(() => {
       setLiveTimeStr(
@@ -596,7 +712,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Box breathing 12-second cycle (4s Inhale, 4s Hold, 4s Exhale)
   useEffect(() => {
     if (!breathingActive) return;
     let step = 0;
@@ -629,7 +744,7 @@ export default function App() {
       osc.start();
       osc.stop(ctx.currentTime + 0.03);
     } catch {
-      // Blocked before first interaction
+      // Blocked
     }
   }, []);
 
@@ -644,6 +759,9 @@ export default function App() {
     localStorage.setItem("fi_log", JSON.stringify(sessionLog));
     localStorage.setItem("fi_scratch", scratchpad);
     localStorage.setItem("fi_tasks", JSON.stringify(tasks));
+    localStorage.setItem("fi_obj_heading", objectivesHeading);
+    localStorage.setItem("fi_mix_heading", mixerHeading);
+    localStorage.setItem("fi_sound_slots", JSON.stringify(soundSlots));
     if (activeTaskId) localStorage.setItem("fi_active_task", activeTaskId);
     else localStorage.removeItem("fi_active_task");
   }, [
@@ -657,6 +775,9 @@ export default function App() {
     sessionLog,
     scratchpad,
     tasks,
+    objectivesHeading,
+    mixerHeading,
+    soundSlots,
     activeTaskId,
   ]);
 
@@ -711,7 +832,6 @@ export default function App() {
     return end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }, [secondsLeft, isRunning]);
 
-  // Dynamic Browser Tab Favicon + Title
   useEffect(() => {
     document.title = isRunning
       ? `${minutes}:${seconds} · ${activeTask?.title || sessionTag}`
@@ -828,7 +948,6 @@ export default function App() {
           ...prev.slice(0, 6),
         ]);
 
-        // Decrement block estimate on active task if present
         if (activeTask && activeTask.blocks && activeTask.blocks > 0) {
           setTasks((prev) =>
             prev.map((t) =>
@@ -918,7 +1037,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [isRunning, mode, notifyComplete]);
 
-  // Multi-Track Web Audio Synthesizer Engine
+  // Multi-preset Web Audio Synthesizer (Rain, Brown, Cafe, 40Hz, Ocean, Pink)
   const ensureAudioGraph = useCallback(() => {
     if (audioInitializedRef.current) {
       if (audioCtxRef.current?.state === "suspended") {
@@ -930,11 +1049,12 @@ export default function App() {
     audioCtxRef.current = ctx;
     if (ctx.state === "suspended") ctx.resume();
 
-    const makeNoiseBuffer = (modeType: "rain" | "brown" | "cafe") => {
-      const size = ctx.sampleRate * 3;
+    const makeNoiseBuffer = (modeType: Exclude<SynthPreset, "gamma">) => {
+      const size = ctx.sampleRate * 4;
       const buf = ctx.createBuffer(1, size, ctx.sampleRate);
       const data = buf.getChannelData(0);
       let last = 0;
+      let b0 = 0, b1 = 0, b2 = 0;
       for (let i = 0; i < size; i++) {
         const w = Math.random() * 2 - 1;
         if (modeType === "brown") {
@@ -945,6 +1065,15 @@ export default function App() {
           data[i] = (last + 0.045 * w) / 1.045;
           last = data[i];
           data[i] *= 2.2;
+        } else if (modeType === "ocean") {
+          const swell = 0.55 + 0.45 * Math.sin((i / ctx.sampleRate) * 0.55);
+          data[i] = ((last + 0.025 * w) / 1.025) * 2.8 * swell;
+          last = (last + 0.025 * w) / 1.025;
+        } else if (modeType === "pink") {
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.96300 * b1 + w * 0.2965164;
+          b2 = 0.57000 * b2 + w * 1.0526913;
+          data[i] = (b0 + b1 + b2 + w * 0.1848) * 0.22;
         } else {
           data[i] = (last + 0.08 * w) / 1.08;
           last = data[i];
@@ -954,23 +1083,23 @@ export default function App() {
       return buf;
     };
 
-    (["rain", "brown", "cafe"] as const).forEach((ch) => {
+    (["rain", "brown", "cafe", "ocean", "pink"] as const).forEach((ch) => {
       const src = ctx.createBufferSource();
       src.buffer = makeNoiseBuffer(ch);
       src.loop = true;
       const filter = ctx.createBiquadFilter();
       filter.type = ch === "cafe" ? "bandpass" : "lowpass";
-      filter.frequency.value = ch === "rain" ? 950 : ch === "cafe" ? 420 : 250;
+      filter.frequency.value =
+        ch === "rain" ? 950 : ch === "cafe" ? 420 : ch === "ocean" ? 340 : ch === "pink" ? 720 : 250;
       const g = ctx.createGain();
       g.gain.value = 0;
       src.connect(filter);
       filter.connect(g);
       g.connect(ctx.destination);
       src.start();
-      channelGainsRef.current[ch] = g;
+      presetGainsRef.current[ch] = g;
     });
 
-    // 40Hz Gamma Binaural Channel
     const merger = ctx.createChannelMerger(2);
     const oscL = ctx.createOscillator();
     const oscR = ctx.createOscillator();
@@ -984,38 +1113,50 @@ export default function App() {
     gammaGain.connect(ctx.destination);
     oscL.start();
     oscR.start();
-    channelGainsRef.current.gamma = gammaGain;
+    presetGainsRef.current.gamma = gammaGain;
 
     audioInitializedRef.current = true;
   }, []);
 
   useEffect(() => {
-    const hasAnySound = Object.values(mixLevels).some((v) => v > 0);
+    const hasAnySound = soundSlots.some((s) => s.volume > 0);
     if (!hasAnySound && !audioInitializedRef.current) return;
     ensureAudioGraph();
 
     const ctx = audioCtxRef.current;
     if (!ctx) return;
 
-    SOUND_CHANNELS.forEach(({ id }) => {
-      const node = channelGainsRef.current[id];
+    const aggregated: Record<SynthPreset, number> = {
+      rain: 0,
+      brown: 0,
+      cafe: 0,
+      gamma: 0,
+      ocean: 0,
+      pink: 0,
+    };
+
+    soundSlots.forEach((slot) => {
+      aggregated[slot.preset] = Math.min(1, aggregated[slot.preset] + slot.volume);
+    });
+
+    (Object.keys(aggregated) as SynthPreset[]).forEach((preset) => {
+      const node = presetGainsRef.current[preset];
       if (node) {
-        const target = isMuted ? 0 : mixLevels[id] * 0.55;
+        const target = isMuted ? 0 : aggregated[preset] * 0.55;
         node.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
       }
     });
-  }, [mixLevels, isMuted, ensureAudioGraph]);
+  }, [soundSlots, isMuted, ensureAudioGraph]);
 
   const hasActiveAudio = useMemo(
-    () => !isMuted && Object.values(mixLevels).some((v) => v > 0),
-    [mixLevels, isMuted]
+    () => !isMuted && soundSlots.some((s) => s.volume > 0),
+    [soundSlots, isMuted]
   );
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.code === "Space") {
         e.preventDefault();
         toggleRunning();
@@ -1058,20 +1199,51 @@ export default function App() {
     setExactDuration(durationsMin[mode] + delta);
   };
 
-  const toggleSoundChannel = (ch: SoundChannel, defaultVol: number) => {
+  // Sound Slot Actions
+  const toggleSlotMute = (slotId: string) => {
     playClick(620);
     setIsMuted(false);
-    setMixLevels((prev) => ({
-      ...prev,
-      [ch]: prev[ch] > 0 ? 0 : defaultVol,
-    }));
+    setSoundSlots((prev) =>
+      prev.map((s) =>
+        s.id === slotId ? { ...s, volume: s.volume > 0 ? 0 : 0.45 } : s
+      )
+    );
   };
 
-  const setChannelVolume = (ch: SoundChannel, val: number) => {
+  const updateSlot = (slotId: string, patch: Partial<SoundSlot>) => {
     setIsMuted(false);
-    setMixLevels((prev) => ({ ...prev, [ch]: val }));
+    setSoundSlots((prev) =>
+      prev.map((s) => (s.id === slotId ? { ...s, ...patch } : s))
+    );
   };
 
+  const applyMixerPreset = (presetName: "rainyCafe" | "deepFocus" | "silence") => {
+    playClick(640);
+    setIsMuted(false);
+    if (presetName === "silence") {
+      setSoundSlots((prev) => prev.map((s) => ({ ...s, volume: 0 })));
+      return;
+    }
+    if (presetName === "rainyCafe") {
+      setSoundSlots([
+        { id: "slot-1", label: "Rain", preset: "rain", volume: 0.5 },
+        { id: "slot-2", label: "Cafe", preset: "cafe", volume: 0.35 },
+        { id: "slot-3", label: "Brown", preset: "brown", volume: 0 },
+        { id: "slot-4", label: "40Hz", preset: "gamma", volume: 0 },
+      ]);
+      showIslandNotice("Mixer", "Rainy Cafe loaded");
+    } else {
+      setSoundSlots([
+        { id: "slot-1", label: "Brown", preset: "brown", volume: 0.5 },
+        { id: "slot-2", label: "40Hz", preset: "gamma", volume: 0.25 },
+        { id: "slot-3", label: "Ocean", preset: "ocean", volume: 0 },
+        { id: "slot-4", label: "Pink", preset: "pink", volume: 0 },
+      ]);
+      showIslandNotice("Mixer", "Deep Focus loaded");
+    }
+  };
+
+  // Task Actions
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newTaskTitle.trim();
@@ -1103,6 +1275,20 @@ export default function App() {
     });
   };
 
+  const moveTask = (id: string, dir: -1 | 1) => {
+    playClick(600);
+    setTasks((prev) => {
+      const idx = prev.findIndex((t) => t.id === id);
+      if (idx < 0) return prev;
+      const target = idx + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
+  };
+
   const cycleTaskBlocks = (id: string) => {
     playClick(650);
     setTasks((prev) =>
@@ -1128,10 +1314,18 @@ export default function App() {
     if (activeTaskId === id) setActiveTaskId(null);
   };
 
-  const clearDoneTasks = () => {
-    playClick(460);
-    setTasks((prev) => prev.filter((t) => !t.completed));
-    showIslandNotice("Cleared", "Completed tasks removed");
+  const replaceAllTasks = (items: string[], label: string) => {
+    playClick(680);
+    const next: Task[] = items.map((title, idx) => ({
+      id: `${Date.now()}-${idx}`,
+      title,
+      completed: false,
+      blocks: 1,
+    }));
+    setTasks(next);
+    setActiveTaskId(next[0]?.id || null);
+    setShowTemplates(false);
+    showIslandNotice("Replaced", label);
   };
 
   const copySessionMarkdown = () => {
@@ -1164,7 +1358,15 @@ export default function App() {
         isDark ? "bg-[#0B0B0D] text-[#F4F1EA]" : "bg-[#F3EFE6] text-[#141413]"
       }`}
     >
-      {/* CIRCULAR ECLIPSE IRIS WIPE */}
+      <AnimatePresence>
+        {isBooting && (
+          <BootSplashOverlay
+            isDark={isDark}
+            onComplete={() => setIsBooting(false)}
+          />
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {irisPulse && (
           <motion.div
@@ -1186,7 +1388,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* 3-MODE REACTIVE CANVAS */}
       <UpgradedLiveCanvas
         isDark={isDark}
         isRunning={isRunning}
@@ -1196,7 +1397,12 @@ export default function App() {
       />
 
       {/* iOS FLUID MORPHING DYNAMIC ISLAND */}
-      <div className="fixed top-4 left-0 right-0 z-50 flex flex-col items-center pointer-events-none px-4 gap-2">
+      <motion.div
+        initial={{ y: -32, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ ...IOS_FLUID_SPRING, delay: 1.15 }}
+        className="fixed top-4 left-0 right-0 z-50 flex flex-col items-center pointer-events-none px-4 gap-2"
+      >
         <motion.div
           layout
           onClick={() => {
@@ -1286,7 +1492,6 @@ export default function App() {
             </div>
           </motion.div>
 
-          {/* Fluid Expanded Island Telemetry */}
           <AnimatePresence>
             {islandExpanded && (
               <motion.div
@@ -1343,7 +1548,6 @@ export default function App() {
           </AnimatePresence>
         </motion.div>
 
-        {/* Live Pop-up Pill */}
         <AnimatePresence>
           {islandToast && (
             <motion.div
@@ -1365,10 +1569,15 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </motion.div>
 
-      {/* WIDE SWISS HEADER BAR */}
-      <header className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pt-16 sm:pt-7 pb-4 flex items-center justify-between border-b border-current/12">
+      {/* HEADER BAR */}
+      <motion.header
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...IOS_FLUID_SPRING, delay: 1.2 }}
+        className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pt-16 sm:pt-7 pb-4 flex items-center justify-between border-b border-current/12"
+      >
         <div className="flex items-center gap-2.5 font-swiss-mono text-[11px] tracking-[0.16em] uppercase opacity-80">
           <span className="font-semibold">CHRONOGRAPH</span>
           <span>/</span>
@@ -1376,7 +1585,6 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3.5">
-          {/* Daily Goal Mini Progress Ring */}
           <div
             className="hidden sm:flex items-center gap-2 font-swiss-mono text-[10px] opacity-80"
             title={`Daily Goal: ${todayMinutes} / ${dailyGoalMin} mins`}
@@ -1413,7 +1621,6 @@ export default function App() {
             {liveTimeStr}
           </span>
 
-          {/* SCENE SWITCHER (SILK / AURORA / TOPO) */}
           <button
             onClick={() => {
               playClick(620);
@@ -1429,7 +1636,6 @@ export default function App() {
             <span>{bgScene}</span>
           </button>
 
-          {/* ANALOG / DIGITAL FACE TOGGLE */}
           <motion.button
             whileTap={{ scale: 0.92 }}
             onClick={() => {
@@ -1452,7 +1658,6 @@ export default function App() {
             )}
           </motion.button>
 
-          {/* ECLIPSE POLARITY TOGGLE */}
           <motion.button
             ref={toggleBtnRef}
             whileTap={{ scale: 0.92 }}
@@ -1475,15 +1680,17 @@ export default function App() {
             </span>
           </motion.button>
         </div>
-      </header>
+      </motion.header>
 
       {/* FROSTED BENTO WORKSPACE */}
       <main className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* LEFT BENTO CARD (6 COLS): CHRONOGRAPH DIAL & CYCLE FLOW */}
-        <section
+        {/* LEFT BENTO CARD: TIMER & DIAL */}
+        <motion.section
+          initial={{ opacity: 0, y: 22, filter: "blur(8px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ ...IOS_FLUID_SPRING, delay: 1.25 }}
           className={`lg:col-span-6 rounded-[28px] border backdrop-blur-md p-6 sm:p-8 flex flex-col justify-between space-y-5 transition-colors ${cardSurfaceClass}`}
         >
-          {/* Top Row: Mode Switcher + Auto-Flow Switch */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-full bg-current/[0.06] p-1">
               {(
@@ -1521,7 +1728,6 @@ export default function App() {
               })}
             </div>
 
-            {/* Auto-Flow Toggle */}
             <button
               onClick={() => {
                 playClick(640);
@@ -1539,11 +1745,10 @@ export default function App() {
             </button>
           </div>
 
-          {/* Active Objective + Dial */}
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="font-swiss-mono text-[10px] uppercase tracking-[0.18em] opacity-55">
-                Current Objective
+                Focusing On
               </span>
               <div className="flex items-center gap-1 font-swiss-mono text-[10px]">
                 <button
@@ -1566,9 +1771,9 @@ export default function App() {
               initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
               transition={IOS_FLUID_SPRING}
-              className="font-editorial italic text-2xl sm:text-3xl leading-snug truncate mb-3"
+              className="font-editorial italic text-2xl sm:text-3xl leading-snug line-clamp-2 break-words mb-3"
             >
-              {activeTask ? `“${activeTask.title}”` : `“${sessionTag} Session”`}
+              {activeTask ? activeTask.title : `${sessionTag} Session`}
             </motion.h1>
 
             <AnimatePresence mode="wait">
@@ -1610,7 +1815,6 @@ export default function App() {
                     <RollingDigit value={seconds[1]} />
                   </div>
 
-                  {/* 24-Dot Nothing Glyph Strip */}
                   <div className="mt-7 flex items-center justify-between gap-1">
                     {Array.from({ length: glyphDots }).map((_, idx) => {
                       const isElapsed = idx < litGlyphCount;
@@ -1633,7 +1837,6 @@ export default function App() {
               )}
             </AnimatePresence>
 
-            {/* Quick Presets + 4-Cycle Chain + End Forecast */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-swiss-mono text-[10px]">
               <div className="flex items-center gap-1">
                 {FOCUS_PRESETS.map((preset) => (
@@ -1651,7 +1854,6 @@ export default function App() {
                 ))}
               </div>
 
-              {/* 4-Cycle Pomodoro Dots */}
               <div className="flex items-center gap-1.5" title="4-Cycle Long Break Chain">
                 {[0, 1, 2, 3].map((dot) => {
                   const filled = dot < completedCycles % 4;
@@ -1674,7 +1876,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Primary Controls + Break Breathe Button */}
           <div className="flex items-center gap-2.5 pt-1">
             <motion.button
               whileHover={{ scale: 1.015 }}
@@ -1724,34 +1925,113 @@ export default function App() {
               <RotateCcw className="w-4 h-4" />
             </motion.button>
           </div>
-        </section>
+        </motion.section>
 
-        {/* RIGHT BENTO STACK (6 COLS): OBJECTIVES + MULTI-TRACK MIXER + LOG */}
+        {/* RIGHT BENTO STACK: CUSTOMIZABLE, EDITABLE & REPLACEABLE */}
         <div className="lg:col-span-6 flex flex-col gap-6">
-          {/* CARD 1: OBJECTIVES */}
-          <section
+          {/* OBJECTIVES CARD */}
+          <motion.section
+            initial={{ opacity: 0, y: 22, filter: "blur(8px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ ...IOS_FLUID_SPRING, delay: 1.32 }}
             className={`rounded-[28px] border backdrop-blur-md p-6 flex-1 flex flex-col justify-between transition-colors ${cardSurfaceClass}`}
           >
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-swiss-mono text-[11px] uppercase tracking-[0.16em] opacity-65">
-                  Objectives ({openTaskCount})
-                </span>
-                {completedTaskCount > 0 && (
+              {/* Editable Card Title + Replace Templates Bar */}
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-1.5">
+                  {editingObjHeading ? (
+                    <input
+                      autoFocus
+                      value={objectivesHeading}
+                      onChange={(e) => setObjectivesHeading(e.target.value)}
+                      onBlur={() => {
+                        if (!objectivesHeading.trim()) setObjectivesHeading("Objectives");
+                        setEditingObjHeading(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") setEditingObjHeading(false);
+                      }}
+                      className="bg-transparent border-b border-current font-swiss-mono text-[11px] uppercase tracking-[0.16em] outline-none w-36"
+                    />
+                  ) : (
+                    <button
+                      onClick={() => setEditingObjHeading(true)}
+                      title="Click to rename section"
+                      className="font-swiss-mono text-[11px] uppercase tracking-[0.16em] opacity-70 hover:opacity-100 flex items-center gap-1.5 transition"
+                    >
+                      <span>
+                        {objectivesHeading} ({openTaskCount})
+                      </span>
+                      <Pencil className="w-2.5 h-2.5 opacity-45" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={clearDoneTasks}
-                    className="font-swiss-mono text-[10px] uppercase tracking-wider opacity-55 hover:opacity-100 hover:text-[#D9381E] transition"
+                    onClick={() => {
+                      playClick(620);
+                      setShowTemplates((s) => !s);
+                    }}
+                    className={`flex items-center gap-1 font-swiss-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full border transition ${
+                      showTemplates
+                        ? "border-[#D9381E] text-[#D9381E] bg-[#D9381E]/10"
+                        : "border-current/15 opacity-60 hover:opacity-100"
+                    }`}
+                    title="Replace task list with a template"
                   >
-                    Clear done ({completedTaskCount})
+                    <RefreshCw className="w-2.5 h-2.5" /> Replace
                   </button>
-                )}
+
+                  {completedTaskCount > 0 && (
+                    <button
+                      onClick={() => {
+                        playClick(460);
+                        setTasks((prev) => prev.filter((t) => !t.completed));
+                        showIslandNotice("Cleared", "Completed tasks removed");
+                      }}
+                      className="font-swiss-mono text-[9px] uppercase tracking-wider opacity-55 hover:opacity-100 hover:text-[#D9381E] transition"
+                    >
+                      Clear ({completedTaskCount})
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {/* 1-Click Replace Templates Drawer */}
+              <AnimatePresence>
+                {showTemplates && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={IOS_FLUID_SPRING}
+                    className="overflow-hidden mb-3"
+                  >
+                    <div className="rounded-2xl border border-current/10 bg-current/[0.03] p-2.5 flex flex-wrap items-center gap-1.5">
+                      <span className="font-swiss-mono text-[9px] uppercase opacity-50 mr-1">
+                        Presets:
+                      </span>
+                      {TASK_TEMPLATES.map((tpl) => (
+                        <button
+                          key={tpl.name}
+                          onClick={() => replaceAllTasks(tpl.items, tpl.name)}
+                          className="px-2.5 py-1 rounded-full bg-current/[0.06] hover:bg-[#D9381E] hover:text-white font-swiss-sans text-[11px] font-medium transition"
+                        >
+                          {tpl.name}
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <form onSubmit={addTask} className="flex gap-2 mb-3">
                 <input
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Add an objective and press Enter..."
+                  placeholder="Add a task and press Enter..."
                   className="flex-1 bg-transparent border-b border-current/25 py-2 font-swiss-sans text-sm placeholder:opacity-45 focus:border-current outline-none transition-colors"
                 />
                 <motion.button
@@ -1765,9 +2045,9 @@ export default function App() {
                 </motion.button>
               </form>
 
-              <div className="divide-y divide-current/10 max-h-[175px] overflow-y-auto pr-1">
+              <div className="divide-y divide-current/10 max-h-[185px] overflow-y-auto pr-1">
                 <AnimatePresence initial={false}>
-                  {sortedTasks.map((task) => {
+                  {sortedTasks.map((task, index) => {
                     const isPinned = task.id === activeTaskId && !task.completed;
                     const isEditing = editingTaskId === task.id;
                     return (
@@ -1778,9 +2058,9 @@ export default function App() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={IOS_FLUID_SPRING}
-                        className="flex items-center justify-between gap-2.5 py-2.5"
+                        className="group flex items-center justify-between gap-2 py-2.5"
                       >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <button
                             onClick={() => toggleTask(task.id)}
                             className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition ${
@@ -1802,7 +2082,7 @@ export default function App() {
                                 if (e.key === "Enter") saveTaskEdit(task.id);
                                 if (e.key === "Escape") setEditingTaskId(null);
                               }}
-                              className="flex-1 bg-transparent border-b border-current font-swiss-sans text-sm outline-none"
+                              className="flex-1 bg-transparent border-b border-[#D9381E] font-swiss-sans text-sm outline-none"
                             />
                           ) : (
                             <span
@@ -1827,16 +2107,48 @@ export default function App() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                           {!task.completed && (
                             <>
+                              {/* Reorder Up/Down on Hover */}
+                              <div className="hidden sm:flex items-center opacity-0 group-hover:opacity-70 transition-opacity">
+                                <button
+                                  onClick={() => moveTask(task.id, -1)}
+                                  disabled={index === 0}
+                                  className="p-0.5 hover:text-[#D9381E] disabled:opacity-25"
+                                  title="Move Up"
+                                >
+                                  <ArrowUp className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => moveTask(task.id, 1)}
+                                  className="p-0.5 hover:text-[#D9381E]"
+                                  title="Move Down"
+                                >
+                                  <ArrowDown className="w-3 h-3" />
+                                </button>
+                              </div>
+
+                              {/* Explicit Edit Button */}
+                              <button
+                                onClick={() => {
+                                  setEditingTaskId(task.id);
+                                  setEditingTitle(task.title);
+                                }}
+                                className="p-1 opacity-45 hover:opacity-100 hover:text-[#D9381E] transition"
+                                title="Edit task"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+
                               <button
                                 onClick={() => cycleTaskBlocks(task.id)}
-                                className="px-2 py-0.5 rounded-full bg-current/[0.05] font-swiss-mono text-[9px] opacity-65 hover:opacity-100 transition"
+                                className="px-1.5 py-0.5 rounded-full bg-current/[0.05] font-swiss-mono text-[9px] opacity-65 hover:opacity-100 transition"
                                 title="Estimated focus blocks"
                               >
                                 {task.blocks || 1}×
                               </button>
+
                               <button
                                 onClick={() => {
                                   playClick(620);
@@ -1856,6 +2168,7 @@ export default function App() {
                           <button
                             onClick={() => deleteTask(task.id)}
                             className="p-1 opacity-40 hover:opacity-100 hover:text-[#D9381E] transition"
+                            title="Delete task"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1867,83 +2180,176 @@ export default function App() {
               </div>
             </div>
 
-            {/* Quick Distraction Scratchpad */}
-            <div className="mt-4 pt-3 border-t border-current/10">
+            <div className="mt-4 pt-3 border-t border-current/10 flex items-center justify-between gap-2">
               <input
                 value={scratchpad}
                 onChange={(e) => setScratchpad(e.target.value)}
                 placeholder="Quick scratchpad · park a thought without breaking flow..."
-                className="w-full bg-transparent font-swiss-sans text-xs placeholder:opacity-45 outline-none"
+                className="flex-1 bg-transparent font-swiss-sans text-xs placeholder:opacity-45 outline-none"
               />
-            </div>
-          </section>
-
-          {/* CARD 2: MULTI-TRACK AMBIENT SOUND MIXER & SESSION LOG */}
-          <section
-            className={`rounded-[28px] border backdrop-blur-md p-6 space-y-4 transition-colors ${cardSurfaceClass}`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-swiss-mono text-[10px] uppercase tracking-[0.16em] opacity-65 flex items-center gap-1.5">
-                {hasActiveAudio ? (
-                  <Volume2 className="w-3.5 h-3.5 text-[#D9381E]" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5" />
-                )}
-                Ambient Mixer (Blend Channels)
-              </span>
-
-              {Object.values(mixLevels).some((v) => v > 0) && (
+              {scratchpad && (
                 <button
-                  onClick={() => {
-                    playClick(460);
-                    setMixLevels({ rain: 0, brown: 0, cafe: 0, gamma: 0 });
-                  }}
-                  className="font-swiss-mono text-[9px] uppercase tracking-wider opacity-55 hover:opacity-100 hover:text-[#D9381E] transition"
+                  onClick={() => setScratchpad("")}
+                  className="font-swiss-mono text-[9px] uppercase opacity-45 hover:opacity-100"
                 >
-                  Silence All
+                  Clear
                 </button>
               )}
             </div>
+          </motion.section>
+
+          {/* CUSTOMIZABLE & REPLACEABLE AMBIENT MIXER CARD */}
+          <motion.section
+            initial={{ opacity: 0, y: 22, filter: "blur(8px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ ...IOS_FLUID_SPRING, delay: 1.4 }}
+            className={`rounded-[28px] border backdrop-blur-md p-6 space-y-4 transition-colors ${cardSurfaceClass}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {hasActiveAudio ? (
+                  <Volume2 className="w-3.5 h-3.5 text-[#D9381E]" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 opacity-65" />
+                )}
+
+                {editingMixHeading ? (
+                  <input
+                    autoFocus
+                    value={mixerHeading}
+                    onChange={(e) => setMixerHeading(e.target.value)}
+                    onBlur={() => {
+                      if (!mixerHeading.trim()) setMixerHeading("Ambient Mixer");
+                      setEditingMixHeading(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") setEditingMixHeading(false);
+                    }}
+                    className="bg-transparent border-b border-current font-swiss-mono text-[10px] uppercase tracking-[0.16em] outline-none w-36"
+                  />
+                ) : (
+                  <button
+                    onClick={() => setEditingMixHeading(true)}
+                    title="Click to rename mixer"
+                    className="font-swiss-mono text-[10px] uppercase tracking-[0.16em] opacity-70 hover:opacity-100 flex items-center gap-1.5 transition"
+                  >
+                    <span>{mixerHeading}</span>
+                    <Pencil className="w-2.5 h-2.5 opacity-45" />
+                  </button>
+                )}
+              </div>
+
+              {/* Quick Replace Mixer Presets */}
+              <div className="flex items-center gap-1.5 font-swiss-mono text-[9px]">
+                <button
+                  onClick={() => applyMixerPreset("rainyCafe")}
+                  className="px-2 py-0.5 rounded-full bg-current/[0.05] hover:bg-current/15 transition"
+                >
+                  Rainy Cafe
+                </button>
+                <button
+                  onClick={() => applyMixerPreset("deepFocus")}
+                  className="px-2 py-0.5 rounded-full bg-current/[0.05] hover:bg-current/15 transition"
+                >
+                  Deep Focus
+                </button>
+                {soundSlots.some((s) => s.volume > 0) && (
+                  <button
+                    onClick={() => applyMixerPreset("silence")}
+                    className="px-2 py-0.5 rounded-full text-[#D9381E] hover:bg-[#D9381E]/10 transition"
+                  >
+                    Mute
+                  </button>
+                )}
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {SOUND_CHANNELS.map((ch) => {
-                const level = mixLevels[ch.id];
-                const active = level > 0 && !isMuted;
+              {soundSlots.map((slot) => {
+                const active = slot.volume > 0 && !isMuted;
+                const isCustomizing = editingSlotId === slot.id;
                 return (
                   <div
-                    key={ch.id}
-                    className={`rounded-2xl border p-3 transition ${
+                    key={slot.id}
+                    className={`rounded-2xl border p-3 transition flex flex-col justify-between ${
                       active
                         ? "border-[#D9381E]/55 bg-[#D9381E]/[0.08]"
                         : "border-current/10 bg-current/[0.02]"
                     }`}
                   >
-                    <button
-                      onClick={() => toggleSoundChannel(ch.id, ch.defaultVol)}
-                      className="w-full flex items-center justify-between font-swiss-sans text-xs font-medium mb-2"
-                    >
-                      <span>{ch.label}</span>
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          active ? "bg-[#D9381E]" : "bg-current/25"
+                    <div className="flex items-center justify-between gap-1 mb-2">
+                      <button
+                        onClick={() => toggleSlotMute(slot.id)}
+                        className="font-swiss-sans text-xs font-medium truncate text-left flex-1"
+                        title="Toggle sound"
+                      >
+                        {slot.label}
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          playClick(620);
+                          setEditingSlotId(isCustomizing ? null : slot.id);
+                        }}
+                        className={`p-1 rounded-full transition ${
+                          isCustomizing
+                            ? "text-[#D9381E] bg-[#D9381E]/15"
+                            : "opacity-45 hover:opacity-100"
                         }`}
+                        title="Customize label or replace sound"
+                      >
+                        <SlidersHorizontal className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    {isCustomizing ? (
+                      <div className="space-y-1.5 pt-0.5">
+                        <input
+                          value={slot.label}
+                          onChange={(e) => updateSlot(slot.id, { label: e.target.value })}
+                          placeholder="Label"
+                          className="w-full bg-current/[0.06] rounded px-1.5 py-0.5 font-swiss-sans text-[11px] outline-none"
+                        />
+                        <select
+                          value={slot.preset}
+                          onChange={(e) => {
+                            const nextPreset = e.target.value as SynthPreset;
+                            const found = SYNTH_OPTIONS.find((o) => o.value === nextPreset);
+                            updateSlot(slot.id, {
+                              preset: nextPreset,
+                              label: found ? found.name.split(" ")[0] : slot.label,
+                              volume: slot.volume > 0 ? slot.volume : 0.45,
+                            });
+                          }}
+                          className={`w-full rounded px-1 py-0.5 font-swiss-mono text-[10px] outline-none ${
+                            isDark ? "bg-[#1C1C20] text-[#F4F1EA]" : "bg-white text-[#141413]"
+                          }`}
+                        >
+                          {SYNTH_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={slot.volume}
+                        onChange={(e) =>
+                          updateSlot(slot.id, { volume: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#D9381E] cursor-pointer h-1"
                       />
-                    </button>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={level}
-                      onChange={(e) => setChannelVolume(ch.id, Number(e.target.value))}
-                      className="w-full accent-[#D9381E] cursor-pointer h-1"
-                    />
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            {/* Completed Sessions Log + Copy Markdown */}
             {sessionLog.length > 0 && (
               <div className="pt-3 border-t border-current/10">
                 <div className="flex items-center justify-between mb-1.5">
@@ -1973,7 +2379,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </section>
+          </motion.section>
         </div>
       </main>
 
