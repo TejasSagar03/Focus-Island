@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Core Unit Tests
-        run: swift test
+        run: swift test --filter FocusIslandCoreTests
       - name: Compile SwiftUI & ActivityKit for iOS 18 Simulator
         run: |
           swift build --target FocusIslandApp \

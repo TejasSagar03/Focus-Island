@@ -1,7 +1,7 @@
 import SwiftUI
 import FocusIslandCore
 
-#if canImport(ActivityKit) && canImport(WidgetKit)
+#if os(iOS) && canImport(ActivityKit) && canImport(WidgetKit)
 import ActivityKit
 import WidgetKit
 
