@@ -1,6 +1,11 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+var products: [Product] = [
+    .library(name: "FocusIslandCore", targets: ["FocusIslandCore"]),
+    .executable(name: "FocusIslandCLI", targets: ["FocusIslandCLI"])
+]
+
 var targets: [Target] = [
     .target(
         name: "FocusIslandCore",
@@ -19,6 +24,9 @@ var targets: [Target] = [
 ]
 
 #if os(iOS) || os(macOS)
+products.append(
+    .library(name: "FocusIslandApp", targets: ["FocusIslandApp"])
+)
 targets.append(
     .target(
         name: "FocusIslandApp",
@@ -34,9 +42,6 @@ let package = Package(
         .iOS(.v18),
         .macOS(.v15)
     ],
-    products: [
-        .library(name: "FocusIslandCore", targets: ["FocusIslandCore"]),
-        .executable(name: "FocusIslandCLI", targets: ["FocusIslandCLI"])
-    ],
+    products: products,
     targets: targets
 )
