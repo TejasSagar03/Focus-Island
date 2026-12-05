@@ -200,11 +200,20 @@ public struct ContentView: View {
                 .padding(16)
             }
         }
+        #if os(iOS)
         .fullScreenCover(isPresented: $standbyMode) {
             StandByView(engine: engine) {
                 standbyMode = false
             }
         }
+        #else
+        .sheet(isPresented: $standbyMode) {
+            StandByView(engine: engine) {
+                standbyMode = false
+            }
+            .frame(minWidth: 600, minHeight: 400)
+        }
+        #endif
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
