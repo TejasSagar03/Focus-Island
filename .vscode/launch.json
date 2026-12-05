@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SwiftProjects}/SchemaForge\\backend",
+            "name": "Debug backend (SchemaForge\\backend)",
+            "target": "backend",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug backend (SchemaForge\\backend)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SwiftProjects}/SchemaForge\\backend",
+            "name": "Release backend (SchemaForge\\backend)",
+            "target": "backend",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release backend (SchemaForge\\backend)"
+        }
+    ]
+}

@@ -1,0 +1,26 @@
+name: Build FocusIsland iOS SwiftUI
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'FocusIsland-iOS/**'
+      - '.github/workflows/ios-build.yml'
+  pull_request:
+    paths:
+      - 'FocusIsland-iOS/**'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: FocusIsland-iOS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Core Unit Tests
+        run: swift test
+      - name: Compile SwiftUI & ActivityKit for iOS 18 Simulator
+        run: |
+          swift build -v --triple arm64-apple-ios18.0-simulator \
+            -Xswiftc -sdk -Xswiftc $(xcrun --sdk iphonesimulator --show-sdk-path)
