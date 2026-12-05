@@ -22,6 +22,8 @@ jobs:
         run: swift test --filter FocusIslandCoreTests
       - name: Compile SwiftUI & ActivityKit for iOS 18 Simulator
         run: |
-          swift build --target FocusIslandApp \
+          IOS_SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          SDKROOT="$IOS_SDK" swift build --target FocusIslandApp \
             --triple arm64-apple-ios18.0-simulator \
-            -Xswiftc -sdk -Xswiftc $(xcrun --sdk iphonesimulator --show-sdk-path)
+            -Xswiftc -sdk -Xswiftc "$IOS_SDK" \
+            -Xcc -isysroot -Xcc "$IOS_SDK"
