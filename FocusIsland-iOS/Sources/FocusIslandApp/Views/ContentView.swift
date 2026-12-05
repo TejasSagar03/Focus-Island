@@ -26,6 +26,7 @@ public struct ContentView: View {
                         HStack {
                             ForEach(TimerMode.allCases, id: \.self) { m in
                                 Button {
+                                    FeedbackEngine.shared.buttonTap()
                                     engine.switchMode(m)
                                 } label: {
                                     Text("\(m.label) \(engine.durationsMin[m] ?? m.defaultMinutes)m")
@@ -47,6 +48,7 @@ public struct ContentView: View {
                             Spacer()
 
                             Button {
+                                FeedbackEngine.shared.buttonTap()
                                 clockFace = clockFace.next()
                             } label: {
                                 Text(clockFace.rawValue.uppercased())
@@ -75,6 +77,7 @@ public struct ContentView: View {
 
                         HStack(spacing: 12) {
                             Button {
+                                FeedbackEngine.shared.buttonTap()
                                 engine.toggleRunning()
                             } label: {
                                 Label(
@@ -89,7 +92,11 @@ public struct ContentView: View {
                             }
 
                             Button {
+                                FeedbackEngine.shared.buttonTap()
                                 engine.reset()
+                                #if os(iOS)
+                                LiveActivityManager.shared.sync(with: engine)
+                                #endif
                             } label: {
                                 Image(systemName: "arrow.counterclockwise")
                                     .foregroundStyle(ink)
@@ -119,12 +126,14 @@ public struct ContentView: View {
 
                             HStack(spacing: 12) {
                                 Button("STANDBY") {
+                                    FeedbackEngine.shared.buttonTap()
                                     standbyMode = true
                                 }
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(FocusPalette.signalRed)
 
                                 Button {
+                                    FeedbackEngine.shared.buttonTap()
                                     theme = (theme == .paper) ? .oled : .paper
                                 } label: {
                                     Text(theme.rawValue.uppercased())
@@ -140,6 +149,7 @@ public struct ContentView: View {
                                 .foregroundStyle(ink)
 
                             Button {
+                                FeedbackEngine.shared.buttonTap()
                                 engine.addTask(title: newTaskTitle)
                                 newTaskTitle = ""
                             } label: {
@@ -153,6 +163,7 @@ public struct ContentView: View {
                         ForEach(engine.tasks) { task in
                             HStack {
                                 Button {
+                                    FeedbackEngine.shared.buttonTap()
                                     engine.toggleTask(id: task.id)
                                 } label: {
                                     Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
@@ -170,6 +181,7 @@ public struct ContentView: View {
 
                                 if !task.completed {
                                     Button("Pin") {
+                                        FeedbackEngine.shared.buttonTap()
                                         engine.pinTask(id: task.id)
                                     }
                                     .font(.system(size: 11, weight: .medium))
@@ -227,7 +239,9 @@ public struct ContentView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 if engine.isRunning {
-                    _ = engine.tick()
+                    if engine.tick() != nil {
+                        FeedbackEngine.shared.sessionComplete()
+                    }
                 }
             }
         }

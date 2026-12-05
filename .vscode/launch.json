@@ -19,6 +19,26 @@
             "target": "backend",
             "configuration": "release",
             "preLaunchTask": "swift: Build Release backend (SchemaForge\\backend)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SwiftProjects}/FocusIsland-iOS",
+            "name": "Debug FocusIslandCLI (FocusIsland-iOS)",
+            "target": "FocusIslandCLI",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug FocusIslandCLI (FocusIsland-iOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SwiftProjects}/FocusIsland-iOS",
+            "name": "Release FocusIslandCLI (FocusIsland-iOS)",
+            "target": "FocusIslandCLI",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release FocusIslandCLI (FocusIsland-iOS)"
         }
     ]
 }

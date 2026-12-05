@@ -6,6 +6,7 @@ public struct BraunDialView: View {
     public let theme: ThemePolarity
 
     @State private var isDragging = false
+    @State private var lastTickMinute: Int = -1
 
     public init(engine: ChronographEngine, theme: ThemePolarity) {
         self.engine = engine
@@ -122,11 +123,18 @@ public struct BraunDialView: View {
                     let dy = value.location.y - 130
                     var deg = atan2(dy, dx) * 180 / .pi + 90
                     if deg < 0 { deg += 360 }
-                    let mins = Int((deg / 360.0 * 60.0).rounded())
-                    engine.setDuration(minutes: mins == 0 ? 60 : mins)
+                    let rawMins = Int((deg / 360.0 * 60.0).rounded())
+                    let resolvedMins = rawMins == 0 ? 60 : rawMins
+
+                    if resolvedMins != lastTickMinute {
+                        lastTickMinute = resolvedMins
+                        engine.setDuration(minutes: resolvedMins)
+                        FeedbackEngine.shared.dialTick()
+                    }
                 }
                 .onEnded { _ in
                     isDragging = false
+                    lastTickMinute = -1
                 }
         )
     }
