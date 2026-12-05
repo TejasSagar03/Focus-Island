@@ -729,7 +729,87 @@ const StandByDeskOverlay = memo(function StandByDeskOverlay({
   );
 });
 
+const BootSplashOverlay = memo(function BootSplashOverlay({
+  isDark,
+  onComplete,
+}: {
+  isDark: boolean;
+  onComplete: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setExpanded(true), 220);
+    const t2 = setTimeout(onComplete, 1150);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [onComplete]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 1 }}
+      exit={{ opacity: 0, filter: "blur(8px)" }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center select-none ${
+        isDark ? "bg-[#08080A] text-white" : "bg-[#F3EFE6] text-[#171614]"
+      }`}
+    >
+      {/* Expanding Dynamic Island Hardware Pill */}
+      <motion.div
+        animate={{
+          width: expanded ? 280 : 110,
+          height: expanded ? 52 : 38,
+        }}
+        transition={HARDWARE_SNAP}
+        className="flex items-center justify-between overflow-hidden rounded-full border border-white/15 bg-[#121214] px-5 text-white shadow-[0_18px_48px_rgba(224,60,31,0.22)]"
+      >
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#E03C1F] animate-pulse" />
+          <motion.span
+            animate={{ opacity: expanded ? 1 : 0 }}
+            transition={{ duration: 0.2 }}
+            className="font-swiss-mono text-xs font-semibold tracking-[0.2em] uppercase"
+          >
+            FOCUS ISLAND
+          </motion.span>
+        </div>
+
+        <motion.span
+          animate={{ opacity: expanded ? 1 : 0 }}
+          transition={{ duration: 0.2 }}
+          className="font-island-mono text-[10px] tracking-widest text-[#E03C1F] font-semibold shrink-0"
+        >
+          OS 1.0
+        </motion.span>
+      </motion.div>
+
+      {/* 5-Dot Matrix Sequence */}
+      <div className="mt-6 flex items-center gap-2">
+        {[0, 1, 2, 3, 4].map((dot) => (
+          <motion.span
+            key={dot}
+            initial={{ opacity: 0.15, scale: 0.8 }}
+            animate={{ opacity: [0.2, 1, 0.2], scale: [0.85, 1.15, 0.85] }}
+            transition={{
+              duration: 0.7,
+              delay: dot * 0.1,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className={`w-1.5 h-1.5 rounded-full ${
+              dot === 2 ? "bg-[#E03C1F]" : "bg-current"
+            }`}
+          />
+        ))}
+      </div>
+    </motion.div>
+  );
+});
+
 export default function App() {
+  
   const [theme, setTheme] = useState<ThemePolarity>(
     () => (localStorage.getItem("fi_v5_theme") as ThemePolarity) || "paper"
   );
@@ -740,6 +820,7 @@ export default function App() {
     () => (localStorage.getItem("fi_v5_backdrop") as BackdropStyle) || "silk"
   );
   const [standbyMode, setStandbyMode] = useState(false);
+  const [isBooting, setIsBooting] = useState(true);
 
   const [durationsMin, setDurationsMin] = useState<Record<TimerMode, number>>(() => {
     const saved = localStorage.getItem("fi_v5_durations");
@@ -1760,6 +1841,16 @@ export default function App() {
         isDark ? "bg-[#09090B] text-white" : "bg-[#F3EFE6] text-[#171614]"
       }`}
     >
+
+      <AnimatePresence>
+  {isBooting && (
+    <BootSplashOverlay
+      isDark={isDark}
+      onComplete={() => setIsBooting(false)}
+    />
+  )}
+</AnimatePresence>
+
       <LiveAmbientCanvas
         isDark={isDark}
         backdrop={backdrop}
