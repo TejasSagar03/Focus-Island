@@ -206,6 +206,15 @@ public struct ContentView: View {
                 standbyMode = false
             }
         }
+        .onChange(of: engine.isRunning) { _, _ in
+            LiveActivityManager.shared.sync(with: engine)
+        }
+        .onChange(of: engine.activeTaskId) { _, _ in
+            LiveActivityManager.shared.sync(with: engine)
+        }
+        .onChange(of: engine.mode) { _, _ in
+            LiveActivityManager.shared.sync(with: engine)
+        }
         #else
         .sheet(isPresented: $standbyMode) {
             StandByView(engine: engine) {
