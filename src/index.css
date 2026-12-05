@@ -1,57 +1,61 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
 @layer base {
-  body {
-    background-color: #f4f1ea;
-    color: #141413;
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  :root {
+    --font-serif: "Newsreader", Georgia, serif;
+    --font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --font-island: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
-    user-select: none;
   }
 }
 
 .font-editorial {
-  font-family: "Instrument Serif", Georgia, serif;
-}
-
-.font-swiss-mono {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  letter-spacing: -0.018em;
 }
 
 .font-swiss-sans {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
 }
 
-/* iOS Frosted Translucent Glass (used ONLY for floating Dynamic Island & Pop-over Sheet) */
-.ios-frosted-light {
-  background: rgba(250, 248, 243, 0.78);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  border: 1px solid rgba(20, 20, 19, 0.12);
-  box-shadow:
-    0 24px 60px -12px rgba(20, 20, 19, 0.18),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+.font-swiss-mono,
+.font-island-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.ios-frosted-dark {
-  background: rgba(22, 22, 24, 0.82);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  border: 1px solid rgba(244, 241, 234, 0.14);
-  box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+.font-island-display {
+  font-family: var(--font-island);
+  letter-spacing: -0.015em;
 }
 
 ::-webkit-scrollbar {
-  width: 3px;
+  width: 4px;
+  height: 4px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 115, 105, 0.35);
-  border-radius: 999px;
+  background: rgba(120, 115, 108, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #e03c1f;
 }
