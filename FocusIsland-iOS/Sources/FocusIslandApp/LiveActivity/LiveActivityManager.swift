@@ -7,7 +7,7 @@ import ActivityKit
 @MainActor
 public final class LiveActivityManager {
     public static let shared = LiveActivityManager()
-    private var currentActivity: Activity<FocusActivityAttributes>?
+    private var currentActivityID: String?
 
     private init() {}
 
@@ -32,9 +32,9 @@ public final class LiveActivityManager {
             progressRatio: engine.progressRatio
         )
 
-        if let activity = currentActivity {
-            Task { @MainActor in
-                await activity.update(ActivityContent(state: state, staleDate: endDate))
+        if let activityID = currentActivityID {
+            Task {
+                await Self.updateActivity(id: activityID, state: state, staleDate: endDate)
             }
             return
         }
@@ -43,18 +43,19 @@ public final class LiveActivityManager {
 
         let attributes = FocusActivityAttributes(sessionCategory: engine.sessionTag.rawValue)
         do {
-            currentActivity = try Activity.request(
+            let activity = try Activity.request(
                 attributes: attributes,
                 content: ActivityContent(state: state, staleDate: endDate),
                 pushType: nil
             )
+            currentActivityID = activity.id
         } catch {
             print("Failed to start FocusIsland Live Activity: \(error)")
         }
     }
 
     private func updatePaused(engine: ChronographEngine) {
-        guard let activity = currentActivity else { return }
+        guard let activityID = currentActivityID else { return }
         let state = FocusActivityAttributes.ContentState(
             taskTitle: engine.currentObjectiveTitle,
             modeLabel: engine.mode.label,
@@ -64,19 +65,32 @@ public final class LiveActivityManager {
             progressRatio: engine.progressRatio
         )
 
-        Task { @MainActor in
-            await activity.update(ActivityContent(state: state, staleDate: nil))
+        Task {
+            await Self.updateActivity(id: activityID, state: state, staleDate: nil)
         }
     }
 
     public func endAll() {
-        let activities = Activity<FocusActivityAttributes>.activities
-        currentActivity = nil
+        currentActivityID = nil
+        Task {
+            await Self.endAllActivities()
+        }
+    }
 
-        for activity in activities {
-            Task { @MainActor in
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
+    nonisolated private static func updateActivity(
+        id: String,
+        state: FocusActivityAttributes.ContentState,
+        staleDate: Date?
+    ) async {
+        guard let activity = Activity<FocusActivityAttributes>.activities.first(where: { $0.id == id }) else {
+            return
+        }
+        await activity.update(ActivityContent(state: state, staleDate: staleDate))
+    }
+
+    nonisolated private static func endAllActivities() async {
+        for activity in Activity<FocusActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
 }
