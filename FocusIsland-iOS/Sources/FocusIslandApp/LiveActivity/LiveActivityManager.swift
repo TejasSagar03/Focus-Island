@@ -33,7 +33,7 @@ public final class LiveActivityManager {
         )
 
         if let activity = currentActivity {
-            Task {
+            Task { @MainActor in
                 await activity.update(ActivityContent(state: state, staleDate: endDate))
             }
             return
@@ -64,7 +64,7 @@ public final class LiveActivityManager {
             progressRatio: engine.progressRatio
         )
 
-        Task {
+        Task { @MainActor in
             await activity.update(ActivityContent(state: state, staleDate: nil))
         }
     }
@@ -74,7 +74,7 @@ public final class LiveActivityManager {
         currentActivity = nil
 
         for activity in activities {
-            Task {
+            Task { @MainActor in
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
